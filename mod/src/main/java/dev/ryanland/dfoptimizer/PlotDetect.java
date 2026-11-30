@@ -8,6 +8,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Finds the plot bounds without CodeClient, for plots where you don't have dev: from the codespace strip.
@@ -26,7 +27,7 @@ import net.minecraft.world.level.chunk.status.ChunkStatus;
 final class PlotDetect {
 	record Bounds(int x, int z, String size, String source) {}
 
-	record Result(int lastGlassX, int stripMinZ, int stripMaxZ, boolean minComplete, boolean maxComplete,
+	private record Result(int lastGlassX, int stripMinZ, int stripMaxZ, boolean minComplete, boolean maxComplete,
 			int columnsWest, boolean columnsComplete) {
 		boolean zComplete() {
 			return minComplete && maxComplete;
@@ -47,7 +48,7 @@ final class PlotDetect {
 		}
 
 		/** null when not certain (strip edge not loaded, or not a standard length). */
-		String size() {
+		@Nullable String size() {
 			if (!minComplete && !maxComplete) return null;
 			if (columnsWest > 12) return "MEGA";
 			if (zComplete()) {
@@ -72,9 +73,9 @@ final class PlotDetect {
 	 */
 	private static final int MAX_TRIES = 30, MOVE = 32;
 
-	private static Object session;
-	private static Level level;
-	private static Bounds result;
+	private static @Nullable Object session;
+	private static @Nullable Level level;
+	private static @Nullable Bounds result;
 	private static int wait, tries, lastX, lastZ;
 
 	private PlotDetect() {}
@@ -86,7 +87,7 @@ final class PlotDetect {
 	}
 
 	/** Restarts per visit or mode; searches loaded chunks until it has matching bounds. */
-	static Bounds current(Minecraft mc, String mode, Object session) {
+	static @Nullable Bounds current(Minecraft mc, String mode, Object session) {
 		if (session != PlotDetect.session || mc.level != level) {
 			PlotDetect.session = session;
 			level = mc.level;
@@ -107,7 +108,11 @@ final class PlotDetect {
 		// Only lock it in once it is certain: without Sodium distant chunks load more slowly, and a
 		// strip with one end not loaded yet gives no size.
 		PlotFilter.View bounds = r == null ? null : PlotFilter.viewFor(mode, r.originX(), r.originZ(), r.size());
-		if (bounds != null && bounds.containsBlock(px, pz)) {
+		// In the floating allocation area, a codespace-like build elsewhere in the slot
+		// cannot establish a second plot origin.
+		boolean floating = FloatingPlotDetect.inAllocationArea(mc.level, px, pz);
+		if (bounds != null && bounds.containsBlock(px, pz)
+				&& (!floating || FloatingPlotDetect.isSlotOrigin(r.originX(), r.originZ()))) {
 			result = new Bounds(r.originX(), r.originZ(), r.size(), "codespace");
 			DFOptimizerClient.LOG.info("Plot detection (player {},{}): origin {},{}, {} (strip z {}..{}, length {}, {} glass columns, attempt {})",
 					px, pz, r.originX(), r.originZ(), r.size(), r.stripMinZ(), r.stripMaxZ(), r.stripLength(), r.columnsWest(), tries);
@@ -128,7 +133,7 @@ final class PlotDetect {
 	}
 
 	/** The stone U first (also there in an empty codespace), then the glass layers (underground code). */
-	static Result detect(Level level, int px, int pz) {
+	private static @Nullable Result detect(Level level, int px, int pz) {
 		Result u = detectU(level, px, pz);
 		return u != null ? u : detectGlass(level, px, pz);
 	}
@@ -139,7 +144,7 @@ final class PlotDetect {
 	 * and a north and south leg from there to origin - 1. Code sits on top of it, so the floor
 	 * layer itself stays stone. Underground code can replace it; then the glass search takes over.
 	 */
-	static Result detectU(Level level, int px, int pz) {
+	private static @Nullable Result detectU(Level level, int px, int pz) {
 		for (int x = px; x >= px - MAX_SEARCH; x--) {
 			if (!loaded(level, x, pz)) return null;
 			for (int y = FLOOR_MIN_Y; y <= FLOOR_MAX_Y; y++) {
@@ -152,7 +157,7 @@ final class PlotDetect {
 	}
 
 	/** (x, z) is on the west leg of a U at height y: returns the plot it belongs to, or null. */
-	private static Result uAt(Level level, int x, int y, int z) {
+	private static @Nullable Result uAt(Level level, int x, int y, int z) {
 		int minZ = z, maxZ = z;
 		while (true) {
 			if (!loaded(level, x, minZ - 1)) return null;
@@ -191,7 +196,7 @@ final class PlotDetect {
 		return level.getBlockState(new BlockPos(x, y, z)).is(net.minecraft.world.level.block.Blocks.STONE);
 	}
 
-	static Result detectGlass(Level level, int px, int pz) {
+	private static @Nullable Result detectGlass(Level level, int px, int pz) {
 		Map<Long, Integer> cache = new HashMap<>();
 		Integer last = null;
 		for (int x = px; x >= px - MAX_SEARCH; x--) {

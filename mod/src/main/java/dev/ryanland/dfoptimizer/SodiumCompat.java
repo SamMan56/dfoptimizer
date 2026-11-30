@@ -31,12 +31,12 @@ final class SodiumCompat {
 	}
 
 	private static final class Impl {
-		static void schedule() {
+		private static void schedule() {
 			SodiumWorldRenderer r = SodiumWorldRenderer.instanceNullable();
 			if (r != null) r.scheduleTerrainUpdate();
 		}
 
-		static void rebuild(Minecraft mc) {
+		private static void rebuild(Minecraft mc) {
 			SodiumWorldRenderer r = SodiumWorldRenderer.instanceNullable();
 			if (r == null) return;
 			int rd = mc.options.getEffectiveRenderDistance() + 1;

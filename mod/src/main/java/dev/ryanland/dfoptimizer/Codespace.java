@@ -10,6 +10,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.WallSignBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Recognises a chest in a DiamondFire codespace: a parameter chest sits directly on top of a
@@ -47,7 +48,7 @@ public final class Codespace {
 	static final boolean EVERYWHERE = Boolean.getBoolean("dfoptimizer.everywhere");
 
 	private record Host(ServerData data, boolean df) {}
-	private static volatile Host host;
+	private static volatile @Nullable Host host;
 
 	private Codespace() {}
 
@@ -85,7 +86,7 @@ public final class Codespace {
 		return h.df;
 	}
 
-	public static boolean isDfAddress(String ip) {
+	public static boolean isDfAddress(@Nullable String ip) {
 		if (ip == null) return false;
 		String s = ip.trim().toLowerCase(Locale.ROOT);
 		int colon = s.lastIndexOf(':');

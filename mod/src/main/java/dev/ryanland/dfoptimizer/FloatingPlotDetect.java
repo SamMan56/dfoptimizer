@@ -1,8 +1,10 @@
 package dev.ryanland.dfoptimizer;
 
+import dev.ryanland.dfoptimizer.PlotDetect.Bounds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+import org.jspecify.annotations.Nullable;
 
 /** Detects the edge of a floating plot whose codespace is outside the loaded chunks. */
 final class FloatingPlotDetect {
@@ -14,8 +16,16 @@ final class FloatingPlotDetect {
 
 	private FloatingPlotDetect() {}
 
-	static PlotDetect.Bounds detect(Level level, int px, int pz) {
-		if (!Level.OVERWORLD.equals(level.dimension()) || px < AREA_START || pz < AREA_START || level.getMinY() > 0) return null;
+	static boolean inAllocationArea(Level level, int x, int z) {
+		return Level.OVERWORLD.equals(level.dimension()) && x >= AREA_START && z >= AREA_START;
+	}
+
+	static boolean isSlotOrigin(int x, int z) {
+		return x == slotOrigin(x, X_OFFSET) && z == slotOrigin(z, Z_OFFSET);
+	}
+
+	static @Nullable Bounds detect(Level level, int px, int pz) {
+		if (!inAllocationArea(level, px, pz) || level.getMinY() > 0) return null;
 		int x = slotOrigin(px, X_OFFSET), z = slotOrigin(pz, Z_OFFSET);
 		for (var entry : PlotFilter.SIZES.entrySet()) {
 			int width = entry.getValue().size();
@@ -31,7 +41,7 @@ final class FloatingPlotDetect {
 
 			// Reject an east edge that demonstrably continues past either predicted Z boundary.
 			if (hasTerrainEdge(level, east, z - 1) || hasTerrainEdge(level, east, south + 1)) continue;
-			return new PlotDetect.Bounds(x, z, entry.getKey(), "floating terrain");
+			return new Bounds(x, z, entry.getKey(), "floating terrain");
 		}
 		return null;
 	}

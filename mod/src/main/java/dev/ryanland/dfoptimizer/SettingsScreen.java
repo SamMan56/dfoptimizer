@@ -72,7 +72,7 @@ public class SettingsScreen extends Screen {
 				.withTooltip(v -> Tooltip.create(Component.literal(tooltip)));
 	}
 
-	static Component distanceLabel(int blocks) {
+	private static Component distanceLabel(int blocks) {
 		return blocks <= 0 ? Component.literal("Always").withStyle(ChatFormatting.YELLOW)
 				: Component.literal("Within " + blocks + " blocks").withStyle(ChatFormatting.GREEN);
 	}

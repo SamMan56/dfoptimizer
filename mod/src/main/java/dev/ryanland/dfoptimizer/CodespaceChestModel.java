@@ -11,6 +11,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.state.BlockState;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Wraps the block state model of chest/trapped_chest: in the chunk mesh it only emits geometry for
@@ -40,7 +41,7 @@ public class CodespaceChestModel extends WrapperBlockStateModel {
 	}
 
 	@Override
-	public Object createGeometryKey(BlockAndTintGetter level, BlockPos pos, BlockState state, RandomSource random) {
+	public @Nullable Object createGeometryKey(BlockAndTintGetter level, BlockPos pos, BlockState state, RandomSource random) {
 		return null; // depends on the neighbours, so not cacheable
 	}
 }

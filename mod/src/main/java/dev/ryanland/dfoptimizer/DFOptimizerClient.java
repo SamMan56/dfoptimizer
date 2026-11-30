@@ -20,6 +20,8 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -42,8 +44,8 @@ import org.slf4j.LoggerFactory;
 public class DFOptimizerClient implements ClientModInitializer {
 	public static final String MOD_ID = "dfoptimizer";
 	public static final Logger LOG = LoggerFactory.getLogger("DFOptimizer");
-	static final Identifier PACK = Identifier.fromNamespaceAndPath(MOD_ID, "static_chests");
-	static final Identifier MARKER = Identifier.fromNamespaceAndPath(MOD_ID, "static_chests.txt");
+	private static final Identifier PACK = Identifier.fromNamespaceAndPath(MOD_ID, "static_chests");
+	private static final Identifier MARKER = Identifier.fromNamespaceAndPath(MOD_ID, "static_chests.txt");
 
 	private static volatile boolean packActive;
 	private static volatile boolean fastChests = true;
@@ -115,17 +117,17 @@ public class DFOptimizerClient implements ClientModInitializer {
 		return 1;
 	}
 
-	static Component chestsStatus() {
+	private static Component chestsStatus() {
 		boolean packOff = fastChests && !packActive;
 		return Messages.line("Fast code chests", fastChests, null, packOff ? "(resource pack disabled)" : null);
 	}
 
-	static Component signTextStatus() {
+	private static Component signTextStatus() {
 		int d = signTextDistance;
 		return Messages.line("Code sign text", d > 0, d > 0 ? "within " + d + " blocks" : "always drawn", null);
 	}
 
-	static Component plotFilterStatus() {
+	private static Component plotFilterStatus() {
 		boolean on = PlotFilter.enabled();
 		return Messages.line("Plot filter", on, on ? PlotFilter.summary() : null, null);
 	}
@@ -184,7 +186,7 @@ public class DFOptimizerClient implements ClientModInitializer {
 	 * of the chunk mesh in 26.3 (signs have a block model), so it stays visible. Distance first: the
 	 * few signs close to the camera never pay for the code sign lookup.
 	 */
-	public static boolean hideSignText(BlockEntity be, net.minecraft.world.phys.Vec3 cam) {
+	public static boolean hideSignText(BlockEntity be, @Nullable Vec3 cam) {
 		int d = signTextDistance;
 		if (d <= 0 || cam == null || !(be instanceof SignBlockEntity) || be.getLevel() == null) return false;
 		var p = be.getBlockPos();

@@ -3,18 +3,21 @@ package dev.ryanland.dfoptimizer;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
+import dev.ryanland.dfoptimizer.CodeClientBridge.Info;
 import java.io.Reader;
 import java.io.Writer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.BiConsumer;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.border.WorldBorder;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import org.jspecify.annotations.Nullable;
 
 /**
  * On DiamondFire, only render your own plot: not other plots (or their codespaces), and your own
@@ -37,7 +40,7 @@ public final class PlotFilter {
 	 * Margin around the plot. 0: the neighbouring plot's codespace (green glass) starts right next
 	 * to the edge, and with a 2 block margin a strip of it was visible.
 	 */
-	static final int PAD = 0;
+	private static final int PAD = 0;
 
 	/** Sizes as CodeClient knows them (Plot.Size): plot, codespace length (z), codespace width (-x). */
 	record Dims(int size, int codeLength, int codeWidth) {}
@@ -62,12 +65,12 @@ public final class PlotFilter {
 	}
 
 	private record Geometry(int x, int z, String size, String source) {
-		View view(String mode) {
+		@Nullable View view(String mode) {
 			return viewFor(mode, x, z, size);
 		}
 	}
 
-	private static volatile View view;
+	private static volatile @Nullable View view;
 	/** Set by OcclusionCullerMixin; this is how we notice a Sodium version where the hook no longer applies. */
 	public static volatile boolean sodiumHookSeen;
 
@@ -130,7 +133,7 @@ public final class PlotFilter {
 	 * Massive; CodeClient Plot.isInArea), the codespace is origin - width..origin - 1 in x and
 	 * origin..origin + length in z (Plot.isInDev). The codespace is only included in dev mode.
 	 */
-	public static View viewFor(String mode, int originX, int originZ, String size) {
+	public static @Nullable View viewFor(@Nullable String mode, int originX, int originZ, @Nullable String size) {
 		Dims d = size == null ? null : SIZES.get(size);
 		if (d == null || mode == null) return null;
 		boolean dev = mode.equals("Dev");
@@ -143,7 +146,7 @@ public final class PlotFilter {
 	}
 
 	/** Size for a plot width (border or measurement): 50/100/300/1000, with some tolerance; otherwise null. */
-	public static String sizeFromWidth(int width) {
+	public static @Nullable String sizeFromWidth(int width) {
 		for (var e : SIZES.entrySet()) {
 			if (Math.abs(width - e.getValue().size()) <= 3) return e.getKey();
 		}
@@ -151,7 +154,7 @@ public final class PlotFilter {
 	}
 
 	/** The world border as a box (plus margin), only when it is plot-sized (not the default 60 million). */
-	static View borderView(Level level) {
+	private static @Nullable View borderView(Level level) {
 		WorldBorder wb = level.getWorldBorder();
 		double w = wb.getMaxX() - wb.getMinX(), d = wb.getMaxZ() - wb.getMinZ();
 		if (w < 8 || d < 8 || w > 1300 || d > 1300) return null;
@@ -177,30 +180,30 @@ public final class PlotFilter {
 	}
 
 	// Without CodeClient: mode from chat. A new world (other node, spawn) resets it.
-	private static volatile String chatMode;
+	private static volatile @Nullable String chatMode;
 	private static volatile Object chatSession = new Object();
-	private static Object chatLevel;
+	private static @Nullable Level chatLevel;
 
 	/** Also remembers which world the message arrived in: a later world change resets the mode. */
-	private static void setChatMode(String mode) {
+	private static void setChatMode(@Nullable String mode) {
 		chatMode = mode;
 		chatSession = new Object();
 		chatLevel = Minecraft.getInstance().level;
 	}
 
-	private static CodeClientBridge.Info chatInfo(Minecraft mc) {
+	private static @Nullable Info chatInfo(Minecraft mc) {
 		if (mc.level != chatLevel) setChatMode(null);
 		String mode = chatMode;
-		return mode == null ? null : new CodeClientBridge.Info(mode, null, null, null, null, chatSession);
+		return mode == null ? null : new Info(mode, null, null, null, null, chatSession);
 	}
 
 	// ---- client tick ----
 
-	private static Level visitLevel;
-	private static Integer visitPlotId;
-	private static Geometry observed;
+	private static @Nullable Level visitLevel;
+	private static @Nullable Integer visitPlotId;
+	private static @Nullable Geometry observed;
 	/** The last plot box the player actually stood in. */
-	private static View confirmed;
+	private static @Nullable View confirmed;
 	/** How far outside a confirmed plot the player may be (border push-back, knockback) before it is dropped. */
 	private static final int NEAR = 8;
 
@@ -208,11 +211,11 @@ public final class PlotFilter {
 		return x >= v.minX() - NEAR && x <= v.maxX() + NEAR && z >= v.minZ() - NEAR && z <= v.maxZ() + NEAR;
 	}
 
-	private static boolean contains(View box, int x, int z) {
+	private static boolean contains(@Nullable View box, int x, int z) {
 		return box != null && box.containsBlock(x, z);
 	}
 
-	private static boolean matches(View box, int x, int z) {
+	private static boolean matches(@Nullable View box, int x, int z) {
 		return box != null && (box.containsBlock(x, z) || box.equals(confirmed) && near(box, x, z));
 	}
 
@@ -223,10 +226,7 @@ public final class PlotFilter {
 		PlotDetect.reset();
 	}
 
-	private static Geometry liveGeometry(CodeClientBridge.Info plot, View border) {
-		if (plot.x() != null && plot.z() != null && plot.size() != null && SIZES.containsKey(plot.size())) {
-			return new Geometry(plot.x(), plot.z(), plot.size(), "CodeClient");
-		}
+	private static @Nullable Geometry borderGeometry(@Nullable View border) {
 		if (border == null) return null;
 		String width = sizeFromWidth(border.maxX() - border.minX() - 2 * PAD);
 		String depth = sizeFromWidth(border.maxZ() - border.minZ() - 2 * PAD);
@@ -251,7 +251,7 @@ public final class PlotFilter {
 			state = "not on DiamondFire";
 			summary = "not on DiamondFire";
 		} else {
-			CodeClientBridge.Info p = CodeClientBridge.available() ? CodeClientBridge.read() : chatInfo(mc);
+			Info p = CodeClientBridge.available() ? CodeClientBridge.read() : chatInfo(mc);
 			var hook = debugTick;
 			if (hook != null) hook.accept(mc, p == null ? "lobby" : p.mode());
 			if (p == null) {
@@ -266,7 +266,9 @@ public final class PlotFilter {
 				int px = mc.player.getBlockX(), pz = mc.player.getBlockZ();
 				String mode = p.mode();
 				View border = borderView(mc.level);
-				Geometry geometry = liveGeometry(p, border);
+				Geometry geometry = p.x() != null && p.z() != null && p.size() != null && SIZES.containsKey(p.size())
+						? new Geometry(p.x(), p.z(), p.size(), "CodeClient") : null;
+				if (geometry == null || !matches(geometry.view(mode), px, pz)) geometry = borderGeometry(border);
 				if (geometry == null || !matches(geometry.view(mode), px, pz)) {
 					geometry = observed != null && matches(observed.view(mode), px, pz) ? observed : null;
 				}
@@ -333,7 +335,7 @@ public final class PlotFilter {
 	}
 
 	/** Only set by a local debug build (src/debug): receives the mode every tick. */
-	public static volatile java.util.function.BiConsumer<Minecraft, String> debugTick;
+	public static volatile @Nullable BiConsumer<Minecraft, String> debugTick;
 
 	// ---- config ----
 

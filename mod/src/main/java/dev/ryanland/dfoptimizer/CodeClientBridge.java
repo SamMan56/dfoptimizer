@@ -2,6 +2,7 @@ package dev.ryanland.dfoptimizer;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Plot data from CodeClient (dev.dfonline.codeclient) via reflection: no hard dependency, and
@@ -12,7 +13,8 @@ import java.lang.reflect.Method;
  */
 final class CodeClientBridge {
 	/** handle = the Location object itself: CodeClient creates a new one per plot visit/mode. */
-	record Info(String mode, Integer id, Integer x, Integer z, String size, Object handle) {}
+	record Info(String mode, @Nullable Integer id, @Nullable Integer x, @Nullable Integer z,
+			@Nullable String size, Object handle) {}
 
 	private static boolean initialized, ok;
 	private static Field location, id;
@@ -50,7 +52,7 @@ final class CodeClientBridge {
 	}
 
 	/** null = not on a plot (spawn, menu) or CodeClient not usable. */
-	static Info read() {
+	static @Nullable Info read() {
 		if (!available()) return null;
 		try {
 			Object loc = location.get(null);
