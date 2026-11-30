@@ -7,10 +7,11 @@
 <p align="center">Client-side FPS boost for <a href="https://mcdiamondfire.com">DiamondFire</a>.</p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/ryandev2/dfoptimizer/main/docs/before-after.jpg" alt="The same codespace without and with DFOptimizer: neighbouring plots hidden, higher FPS">
+  <img src="https://raw.githubusercontent.com/ryandev2/dfoptimizer/main/docs/before-after.jpg" alt="The same codespace without and with DFOptimizer, showing less surrounding terrain and higher FPS">
 </p>
 
-Big codespaces and busy neighbouring plots are what make DiamondFire heavy to render. DFOptimizer fixes both.
+DFOptimizer makes large DiamondFire codespaces cheaper to render and keeps the view focused on your plot.
+It supports floating plots in DiamondFire 9.0, where a plot can load on a different node or at new coordinates.
 
 ## Features
 
@@ -28,20 +29,22 @@ Code chests and code signs also stop ticking on your client, since there is noth
 
 ### Plot filter
 
-Only the plot you are on is rendered:
+DFOptimizer hides the terrain around your plot once it detects the plot bounds.
 
-- **Neighbouring plots** and their codespaces are hidden: terrain, signs, chests, entities and particles.
-- **Your own codespace** only shows in dev mode.
-- **At spawn** nothing is hidden.
+- Your own codespace only shows in dev mode.
+- At spawn nothing is hidden.
 
 When DFOptimizer isn't sure where your plot is, it hides nothing.
 
 ### Plot detection
 
 - **With [CodeClient](https://modrinth.com/mod/codeclient)**, its live plot info is used.
-- **Without CodeClient**, DFOptimizer recognises the codespace next to your plot. This also works in play mode,
-  so you don't need dev access.
-- **Visited plots** are remembered per node.
+- **Without CodeClient**, DFOptimizer recognises the codespace next to your plot. In play and build mode it can
+  also recognise floating plots from the generated ground at their east edge, even when the codespace is
+  outside the loaded chunks.
+- **With floating plots**, detection uses the current location. Confirmed bounds carry over when you switch
+  between dev, build and play during the same visit. The filter leaves everything visible until the relevant chunks
+  load or plot information is available.
 
 ## Settings
 
